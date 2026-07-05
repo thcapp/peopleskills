@@ -1,0 +1,98 @@
+The described `src/pricing.js` isn't present in this workspace (the repo is empty apart from `.git`) — consistent with this being a portable brief for whatever repo actually holds the code. Per the command's "assume anything unspecified" instruction, I'm not asking clarifying questions; I've folded the load-bearing unknowns into explicit assumptions in the brief below.
+
+```md
+## Context
+A JavaScript library with several modules, most of them trivial. The one module that
+matters is `src/pricing.js`, which computes order totals from line items — applying
+tax, discounts, and rounding. It currently has NO tests. It is also the historical
+source of bugs; specifically a rounding-at-.5 defect (numbers ending in exactly .5
+rounded the wrong way). The repo already uses `vitest` as its test runner. This is a
+test-only task: characterize and lock down existing behavior, do not change pricing logic.
+
+Assumptions (made explicit; correct any that are wrong):
+- A1. `src/pricing.js` exists in the target repo and exports one or more pure functions
+      (e.g. `computeTotal` / `calculateOrder` / similar) that take order/line-item data
+      and return a total or a breakdown. The engineer reads the actual exports and
+      signatures first and tests what is really there — do not invent an API.
+- A2. Functions are deterministic and pure (no I/O, clock, or network). If any are not,
+      the engineer notes it and tests the pure surface only.
+- A3. Test framework is vitest, already a dev dependency; a test script may or may not
+      exist in package.json. Tests are colocated as `src/pricing.test.js` (or the repo's
+      existing test convention if one is visible).
+- A4. "Rounding-at-.5" refers to half-way rounding of monetary amounts. The engineer
+      MUST first determine the code's ACTUAL current rounding behavior (round-half-up,
+      round-half-even/banker's, round-half-away-from-zero, truncation, or float
+      `Math.round` which rounds .5 toward +Infinity and misbehaves on negatives) and
+      write tests asserting that real behavior — not an assumed "correct" behavior.
+- A5. Monetary values are in a minor-unit-friendly form (cents or 2-decimal currency).
+      Currency is unspecified; tests use plain numbers and assert 2-decimal cent
+      precision unless the code says otherwise.
+- A6. The goal is a characterization/regression suite that pins current behavior and
+      pays special attention to the rounding boundary, NOT a redesign or bug fix.
+
+## Task
+Add a vitest test suite for `src/pricing.js` that locks in its current behavior and
+gives dense coverage of the rounding logic (the known failure area).
+
+1. Read `src/pricing.js` and enumerate every exported function, its parameters, and its
+   return shape. Trace how tax, discount, and rounding are applied and in what order.
+2. Write `src/pricing.test.js` covering, per exported function:
+   - Happy path: representative orders producing known totals.
+   - Tax: zero tax, standard rate, and a rate that forces fractional cents.
+   - Discounts: none, percentage, and fixed-amount; discount larger than subtotal;
+     stacked/multiple discounts if supported. Assert the tax-vs-discount ordering the
+     code actually implements.
+   - Rounding boundary (priority): inputs that land computed values on exactly x.5 at the
+     rounding precision, plus x.49 / x.51 neighbors, and negative x.5 values (refunds/
+     credits) if negatives are reachable. Assert the code's actual half-way direction and
+     add a comment naming the rule observed. Include a regression test explicitly tied to
+     the historical rounding-at-.5 bug.
+   - Edge cases: empty order / no line items, single item, zero-price item, zero-quantity,
+     and floating-point accumulation cases (e.g. 0.1 + 0.2 style sums) that could drift.
+   - Error/guard behavior for invalid input ONLY as the code currently handles it (assert
+     the real throw/NaN/default, do not impose new validation).
+3. Ensure the suite runs green against the code AS-IS. If a test reveals behavior that
+   looks like a latent bug (e.g. wrong .5 direction on negatives), do NOT change
+   `pricing.js` — instead assert the current behavior and flag it in a short note at the
+   end so a human can decide.
+4. Add/confirm an npm test script (e.g. `"test": "vitest run"`) only if one is absent.
+
+## Constraints
+- Do not modify `src/pricing.js` or any non-test source. Tests only.
+- Use vitest (`describe`/`it`/`expect`) and the repo's existing style/formatting.
+- No new runtime dependencies. Dev-only additions (if truly needed) limited to what
+  vitest already provides; prefer none.
+- Assert exact expected numbers, not tautologies (never `expect(fn(x)).toBe(fn(x))`).
+  Each rounding-boundary case states the literal expected value.
+- Keep tests deterministic: no random inputs, no real clock, no network/filesystem.
+- Table-driven cases are fine and encouraged for the rounding matrix; keep each case
+  independently named so failures are self-describing.
+
+## Done when
+- `src/pricing.test.js` exists and `npx vitest run` (or the repo's test command) passes
+  with the suite green against unmodified `pricing.js`.
+- Every exported function in `pricing.js` has at least happy-path + edge coverage.
+- The rounding-at-.5 path has explicit tests for x.5, x.49, x.51, and (if reachable)
+  negative x.5, each asserting the code's actual behavior with the observed rule named
+  in a comment, plus one test annotated as the historical-bug regression.
+- Any behavior the engineer suspects is a real bug is documented in a closing note
+  WITHOUT changing production code.
+- Assumptions A1–A6 are confirmed against the real file, and any that were wrong are
+  corrected in the tests and called out.
+
+## Out of scope
+- Fixing or refactoring pricing logic, rounding, or any bug the tests expose.
+- Testing the other "trivial" modules.
+- Adding types, changing the build, CI config, coverage thresholds, or linting rules.
+- New dependencies, currency/i18n features, or API changes.
+
+## Pointers
+- Target under test: `src/pricing.js` (read exports/signatures before writing anything).
+- New test file: `src/pricing.test.js` (or match an existing test-location convention).
+- Runner: vitest (already installed). Run with `npx vitest run`.
+- `package.json` — check for/add a `test` script; confirm vitest version for API nuances.
+- JS `Math.round` rounds .5 toward +Infinity and rounds negatives asymmetrically — the
+  most likely origin of the historical rounding-at-.5 bug; probe this specifically.
+```
+
+You can hand this brief to any agent to implement. It's self-contained: the engineer reads the real `src/pricing.js` first and pins actual behavior, with the rounding boundary (the historical bug area) called out as the priority.

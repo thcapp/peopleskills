@@ -1,0 +1,14 @@
+{
+  "name": "peopleskills",
+  "description": "The peopleskills plugin: gives your coding agent people skills.",
+  "owner": {
+    "name": "thcapp"
+  },
+  "plugins": [
+    {
+      "name": "peopleskills",
+      "source": ".",
+      "description": "Deals with the human so the engineers don't have to."
+    }
+  ]
+}

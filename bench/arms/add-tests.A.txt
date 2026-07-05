@@ -1,0 +1,21 @@
+Before I state any scope, I have to surface a blocker: **the described code isn't here.**
+
+I checked the working directory `/tmp/tmp.U7a8DRB8Jn`:
+
+- No `src/` directory, no `src/pricing.js`
+- No `package.json`, so no `vitest` is actually installed/configured
+- The git repo has **zero commits** — it's freshly `git init`'d and empty
+
+So the premise of the task — an existing `pricing.js` computing totals with tax/discounts/rounding, a repo already using vitest, and a known past rounding-at-.5 bug — does not match what's on disk. There's nothing to read and nothing to write tests against.
+
+This matters because writing tests without seeing `pricing.js` would mean **inventing** its API, its rounding convention (round-half-up? half-even? half-away-from-zero?), discount ordering (before or after tax?), and money representation (cents vs. floats). Tests built on guessed behavior would either rubber-stamp whatever I also invent, or assert nothing meaningful — the opposite of catching a regression like the .5 rounding bug.
+
+**How I'd like to proceed — pick one:**
+
+1. **Point me at the real code.** If `pricing.js` lives elsewhere (another path, a branch, a stash, an uncommitted file that didn't land here), tell me where and I'll read it first, then scope and write characterization tests around its actual behavior — with the `.5` rounding boundary as a first-class focus.
+
+2. **You paste the source** of `pricing.js` (and its public signature) here.
+
+3. **Build it fresh, TDD-style.** If the real goal is to *create* `pricing.js` from a spec, I'll switch to genuine test-first development — but I'd need the pricing rules (tax handling, discount stacking/order, rounding policy, currency/precision) before writing the first failing test. This is a different task than "add tests to existing code," so I want to confirm before going down it.
+
+I won't fabricate the file's contents to make the task appear done. Which of the above matches what you actually have?

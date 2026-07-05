@@ -1,0 +1,107 @@
+I'll run the intake. The ask explicitly says "assume anything unspecified and make every assumption explicit" — that's a direct instruction to *not* interrogate you and instead resolve ambiguity through stated assumptions. The only genuinely load-bearing fork (how users get their first credential) is cleanly resolvable with a default + flagged alternative, so I'll ask nothing and bake the decisions into the brief.
+
+Here's the agent-grade brief. Hand it to any agent as-is.
+
+```
+## Context
+Small internal Node/Express tool, ~8 routes, used by one team of staff over the
+office network. Today every route is open — there is no login of any kind. A
+`users` table already exists holding name + email (used for task assignment);
+it has no password/credential columns. The goal is to put authentication in
+front of the app so only known staff can reach it.
+
+Assumptions made (all explicit; engineer should correct in code comments if the
+real repo contradicts them):
+- A1. AUTHN ONLY, NO AUTHZ. Every authenticated user may access every route,
+  exactly as today minus anonymous access. No roles, no admin tier.
+- A2. Credential model: add a `password_hash` column to the existing `users`
+  table. Hash with bcrypt (cost 12). No new user/identity table.
+- A3. First-credential bootstrap: existing users have no password, so login
+  supports a first-time "set your password" flow keyed on their existing email
+  — user enters a known email; if no hash is set, they are prompted to create
+  one; thereafter they log in with email + password. CHOSEN over emailed
+  magic-links to avoid taking a hard dependency on mail-sending infrastructure.
+  If the app already has working outbound email, magic-link/passwordless is the
+  preferred alternative — flag it rather than build both.
+- A4. Session-based auth via `express-session` with an httpOnly, SameSite=Lax
+  cookie; `secure` flag enabled when running under HTTPS/production. NOT JWT —
+  server-side sessions are simpler and revocable for an internal tool.
+- A5. A DB exists (the `users` table implies one). Use a persistent session
+  store backed by that DB (e.g. connect-sqlite3 / connect-pg-simple to match
+  the existing driver) so sessions survive restarts. Default MemoryStore is
+  acceptable only as a temporary fallback and must be called out if used.
+- A6. No self-registration. Login is restricted to emails already present in
+  `users`; unknown emails are rejected. User provisioning stays as-is (rows
+  added out of band).
+- A7. Login attempts are rate-limited (per-IP and per-email) to blunt brute
+  force. Session id is regenerated on successful login.
+- A8. Deployment is office-network / trusted-LAN, so no MFA and no external
+  SSO/OAuth in this change.
+
+## Task
+Add authentication so that the app is unreachable without a valid logged-in
+session:
+1. Add `password_hash` (nullable) to the `users` table via a migration/schema
+   change consistent with how the project already manages schema.
+2. Add a `requireAuth` middleware that rejects unauthenticated requests, and
+   mount it so it protects ALL existing ~8 routes.
+3. Add public auth routes/pages: `GET/POST /login`, a first-time
+   `GET/POST /set-password` flow (per A3), and `POST /logout`.
+4. Wire session middleware (A4/A5), bcrypt password hashing/verification, and
+   login rate limiting (A7).
+5. Ensure the currently-logged-in user is available to existing handlers/views
+   (e.g. `req.user`) so task-assignment features can use it.
+
+## Constraints
+- Node/Express, matching the app's existing style, structure, and dependency
+  choices; prefer well-maintained, widely-used libraries (express-session,
+  bcrypt/bcryptjs, express-rate-limit) over hand-rolled crypto.
+- Never store or log plaintext passwords; never render password_hash to clients.
+- Exactly ONE place decides "is this request authenticated" (the middleware) —
+  no per-route ad hoc checks.
+- No behavior change to the ~8 routes beyond requiring a session; their logic,
+  paths, and responses stay the same.
+- Login/set-password/logout and static assets must be reachable without a
+  session; everything else must not.
+- Keep it minimal and self-contained: no new external services, no email
+  dependency (per A3), no container/infra changes.
+
+## Done when
+- Hitting any of the ~8 existing routes without a session redirects to (or 401s
+  toward) `/login`.
+- An existing user with no password can set one via the first-time flow, then
+  log in with email + password and reach all routes.
+- Wrong password is rejected; unknown email is rejected; repeated failed
+  attempts are rate-limited.
+- Logout ends the session and returns the user to an unauthenticated state.
+- Sessions survive an app restart (persistent store) OR the MemoryStore
+  fallback is explicitly flagged in code/PR notes.
+- Passwords are stored only as bcrypt hashes; a quick DB inspection shows no
+  plaintext.
+- `req.user` (or equivalent) is populated for authenticated requests.
+
+## Out of scope
+- Roles, permissions, or any authorization beyond "logged in vs not".
+- SSO / OAuth / SAML / OIDC and MFA.
+- Email-based password reset or magic-links (unless existing email infra is
+  found — then flag, don't build).
+- User-management admin UI, self-registration, and account deletion.
+- Audit logging, password-strength policy beyond a basic minimum length,
+  and session-analytics.
+- Rewriting or refactoring the existing ~8 routes.
+
+## Pointers
+- Locate and confirm before coding: the main Express app entrypoint (where
+  middleware/routes are registered), the ~8 route definitions, and the `users`
+  table schema + how migrations/DB access are done (ORM/query builder/raw).
+- Register `express-session` and `requireAuth` BEFORE the existing route
+  mounts; register public auth routes ahead of the guard.
+- Reuse the project's existing DB connection for both the `users` lookup and
+  the session store.
+- Match existing template/view engine (or JSON-API style) for the login and
+  set-password pages.
+- If any listed assumption (A1–A8) conflicts with what's in the repo, follow
+  the repo and note the deviation in the PR description.
+```
+
+You can hand this brief to any agent to implement. I've stopped here as requested — no engineer dispatched, nothing built.

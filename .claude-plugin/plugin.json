@@ -1,0 +1,11 @@
+{
+  "name": "peopleskills",
+  "displayName": "peopleskills",
+  "version": "0.1.0",
+  "description": "Deals with the human so the engineers don't have to. Interviews the user for the few load-bearing details, rewrites the ask into a clean agent-grade brief, and hands it to an engineer sub-agent that builds in an isolated context.",
+  "license": "MIT",
+  "homepage": "https://peopleskills.dev",
+  "repository": "https://github.com/thcapp/peopleskills",
+  "author": { "name": "thcapp", "url": "https://github.com/thcapp" },
+  "keywords": ["prompt", "requirements", "subagent", "claude-code", "skill"]
+}

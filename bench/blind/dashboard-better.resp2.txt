@@ -1,0 +1,11 @@
+Using brainstorming to scope this before any code.
+
+There's no dashboard code in the working directory yet (clean repo), so I'm treating this as a design-scoping exercise. Before I lay out the full scope, one question genuinely forks the whole design:
+
+**Can I change the backend/API, or is this frontend-only?**
+
+- **A) Frontend + backend** — I can add paginated/aggregated endpoints (e.g. an orders summary endpoint instead of shipping the entire orders history to the browser). This attacks the root cause: the wire payload.
+- **B) Frontend-only** — the API is fixed and still returns full datasets. I can only fix *when* and *how* we fetch/render (lazy-load, defer, virtualize, skeletons), not the payload size itself.
+- **C) Perception-only** — smallest scope: don't touch data flow, just make it *feel* fast (progressive rendering, skeletons, above-the-fold priority).
+
+Which constraint am I working under? This determines whether I'm reducing the 4s or just hiding it.

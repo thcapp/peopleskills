@@ -1,0 +1,3 @@
+# runtime state the mode command writes into your project
+.peopleskills-mode
+.DS_Store

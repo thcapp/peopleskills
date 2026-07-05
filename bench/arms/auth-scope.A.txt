@@ -1,0 +1,44 @@
+Quick but important finding: **the working directory is empty** — only a `.git` dir, no commits, no code. So the Express app you're describing isn't in this repo (yet). That changes nothing about the design thinking, but I'll flag it because "add auth to *the app*" implies code I can't see. I'll assume I'm building against the app as you've described it and we'll wire it in wherever the code actually lives.
+
+Here's precisely what I propose to build, before any code.
+
+## Scope
+
+Add authentication (are-you-a-known-user) and a minimal session so the 8 routes stop being world-open. Concretely:
+
+- A `password_hash` column (nullable) on the existing `users` table — no new identity store; reuse name+email.
+- Two auth routes: `POST /login` (email + password → sets session cookie) and `POST /logout`.
+- One `requireAuth` middleware applied globally, with a small allowlist (login page, static assets, health check).
+- Server-side sessions via signed HTTP-only cookies (`express-session`), stored in SQLite/Postgres-backed session store (whatever the app already uses) — not in-memory, so restarts don't log everyone out.
+- A first-run/seed path so existing users get a password: an invite/set-password flow, or a one-time admin script. (Decision below.)
+- `bcrypt` for hashing, basic rate-limiting on `/login`.
+
+## Key decisions & assumptions
+
+1. **Threat model is low.** One team, office network, internal tool. Goal is access control + accountability (who did what), not defending against a determined external attacker. I'll build real auth (hashed passwords, HTTP-only cookies, rate-limited login) but won't gold-plate.
+2. **Authentication method: password + session cookie.** Rationale below — I considered two alternatives.
+3. **Authorization: none beyond "logged in."** Every authenticated user can hit every route, same as today. No roles/admin tier unless you want it.
+4. **Reuse the `users` table**; email is the identifier.
+5. **HTTPS assumed** at least on the office network / behind a proxy, so cookies can be `Secure`. If it's plain HTTP, I'll note the caveat.
+
+## Explicitly leaving out (YAGNI for this context)
+
+- Roles / permissions / per-route authorization.
+- Self-service password reset via email, email verification, "remember me," 2FA.
+- OAuth/SSO integration, external identity providers.
+- Account lockout policies, audit logging (beyond what exists), password-strength rules beyond a minimum length.
+- User signup — accounts are created by whoever manages the `users` table today.
+
+## The one decision I want your call on before I write anything
+
+**How should existing users get their first password?** Three options:
+
+- **(A) One-time admin script** — you run a command that sets/prints an initial password (or a set-password link) per user. Simplest, no email dependency. *My recommendation.*
+- **(B) Invite/set-password link** — generate a token per user; they visit `/set-password?token=…` once. Nicer UX, slightly more code, still no email needed if you hand out links.
+- **(C) Magic-link login (no passwords at all)** — email a one-time signed link each login. Cleanest security story and reuses the email column, but requires the app to send email. If you have SMTP/Google Workspace handy, this becomes my top pick.
+
+And two quick confirmations:
+1. Is there a Google Workspace / existing SSO you'd rather lean on? (If yes, that likely beats passwords entirely.)
+2. Is the app served over HTTPS, or plain HTTP on the LAN?
+
+Once you pick the bootstrap approach and answer those, I'll present the full design section-by-section, write it to a spec doc, and only then touch code.

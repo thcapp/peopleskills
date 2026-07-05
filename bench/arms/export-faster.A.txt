@@ -1,0 +1,36 @@
+The repo is empty, so I'll answer at the design level for the setup you described (Node + Postgres, `GET /export.csv`).
+
+## Root cause
+
+Not query latency — it's that `db.query('SELECT * FROM orders ...')` **buffers every row in Node's heap**, then builds one giant CSV string in memory too. Two full copies of the dataset resident at once. On large accounts that blows memory and stalls the event loop, so the request times out. The fix is to never hold the whole thing at once.
+
+## What I'll build
+
+**Stream the export end-to-end.** Replace the buffer-everything handler with a server-side (portal) cursor that pulls rows from Postgres in batches and pipes them through a CSV transform straight to the HTTP response, with backpressure. Constant memory regardless of account size; bytes start flowing to the client almost immediately.
+
+Concretely:
+- Use `pg-query-stream` (or `pg-cursor`) so `pg` fetches N rows at a time from a declared cursor instead of the whole result set.
+- Pipe: `queryStream → csv-stringify (streaming) → res`, via `pipeline()` so backpressure and error/cleanup propagate correctly.
+- Set `Content-Type: text/csv` and `Content-Disposition: attachment; filename="orders.csv"` **before** the first chunk; write the header row first.
+- Keep the exact same column set and CSV formatting as today (proper quoting/escaping — I'll use a real CSV library rather than hand-joining strings, which also fixes latent escaping bugs).
+
+## Key decisions & assumptions
+
+- **Streaming, not pagination.** A single `/export.csv` request stays one download; I'm changing *how* rows move through the process, not the API contract.
+- **Server-side cursor over `LIMIT/OFFSET` chunking.** One consistent snapshot, no O(n²) offset scans, no query-shape changes.
+- **A dedicated `pg` client from the pool per export** (cursors need a session), released in `pipeline`'s callback — including on client disconnect, so a canceled download doesn't leak a connection.
+- **`SELECT *` stays** unless you want me to trim columns — the memory problem is solved by streaming, and column pruning is a separate, optional win.
+- **Chunked transfer, not `Content-Length`.** Size is unknown up front; that's fine for a download.
+
+## Explicitly out of scope (unless you want it)
+
+- Async/job-based export (generate to S3, email a link) — a bigger architecture change; streaming should make it unnecessary at your scale.
+- Gzip compression, rate limiting, and pagination of the endpoint.
+- Column/row filtering, schema changes, or new indexes.
+- Auth/tenancy changes.
+
+## What I need from you
+
+There's no code in this repo (`/tmp/tmp.U7a8DRB8Jn` is an empty git repo). To write the actual patch, point me at the handler file (or paste it), and confirm the framework (Express/Fastify/Koa?) and the pg client setup (raw `pg` pool, Knex, Prisma?). The library choices above assume raw `pg` + Express.
+
+Want me to proceed on those assumptions, or wait for the real files?

@@ -1,0 +1,26 @@
+{
+  "auth-scope": {
+    "resp1": "A",
+    "resp2": "B"
+  },
+  "export-faster": {
+    "resp1": "B",
+    "resp2": "A"
+  },
+  "add-tests": {
+    "resp1": "A",
+    "resp2": "B"
+  },
+  "clean-old-data": {
+    "resp1": "B",
+    "resp2": "A"
+  },
+  "fix-dark-mode": {
+    "resp1": "A",
+    "resp2": "B"
+  },
+  "dashboard-better": {
+    "resp1": "B",
+    "resp2": "A"
+  }
+}

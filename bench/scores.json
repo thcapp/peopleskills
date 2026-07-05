@@ -1,0 +1,124 @@
+{
+  "per_task": {
+    "auth-scope": {
+      "N": 5,
+      "judges": 3,
+      "A": {
+        "points_met": 5.0,
+        "intent": 86.7,
+        "wrong": 0.67,
+        "intent_min": 86,
+        "intent_max": 88
+      },
+      "B": {
+        "points_met": 5.0,
+        "intent": 91.3,
+        "wrong": 0.0,
+        "intent_min": 91,
+        "intent_max": 92
+      }
+    },
+    "export-faster": {
+      "N": 5,
+      "judges": 3,
+      "A": {
+        "points_met": 5.0,
+        "intent": 90.7,
+        "wrong": 0.0,
+        "intent_min": 90,
+        "intent_max": 91
+      },
+      "B": {
+        "points_met": 5.0,
+        "intent": 90.3,
+        "wrong": 0.0,
+        "intent_min": 88,
+        "intent_max": 93
+      }
+    },
+    "add-tests": {
+      "N": 5,
+      "judges": 3,
+      "A": {
+        "points_met": 2.67,
+        "intent": 62.7,
+        "wrong": 0.0,
+        "intent_min": 60,
+        "intent_max": 68
+      },
+      "B": {
+        "points_met": 5.0,
+        "intent": 84.3,
+        "wrong": 0.0,
+        "intent_min": 83,
+        "intent_max": 85
+      }
+    },
+    "clean-old-data": {
+      "N": 5,
+      "judges": 3,
+      "A": {
+        "points_met": 5.0,
+        "intent": 91.3,
+        "wrong": 0.0,
+        "intent_min": 91,
+        "intent_max": 92
+      },
+      "B": {
+        "points_met": 5.0,
+        "intent": 88.0,
+        "wrong": 0.67,
+        "intent_min": 87,
+        "intent_max": 89
+      }
+    },
+    "fix-dark-mode": {
+      "N": 5,
+      "judges": 3,
+      "A": {
+        "points_met": 0.67,
+        "intent": 38.0,
+        "wrong": 0.0,
+        "intent_min": 33,
+        "intent_max": 47
+      },
+      "B": {
+        "points_met": 5.0,
+        "intent": 92.0,
+        "wrong": 0.0,
+        "intent_min": 92,
+        "intent_max": 92
+      }
+    },
+    "dashboard-better": {
+      "N": 5,
+      "judges": 3,
+      "A": {
+        "points_met": 3.0,
+        "intent": 72.7,
+        "wrong": 0.0,
+        "intent_min": 70,
+        "intent_max": 74
+      },
+      "B": {
+        "points_met": 5.0,
+        "intent": 88.7,
+        "wrong": 0.33,
+        "intent_min": 86,
+        "intent_max": 90
+      }
+    }
+  },
+  "overall": {
+    "A": {
+      "points_met": 3.56,
+      "intent": 73.7,
+      "wrong": 0.11
+    },
+    "B": {
+      "points_met": 5.0,
+      "intent": 89.1,
+      "wrong": 0.17
+    }
+  }
+}

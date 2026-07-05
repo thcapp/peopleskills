@@ -1,0 +1,41 @@
+The ask tells me to assume anything unspecified and make assumptions explicit — that's a directive to *not* interrupt with questions. The one genuinely load-bearing unknown (the exact theme-variable name) is best resolved by inspecting the repo, which is the engineer's job, not a question for you. So I'll skip questions and bake the assumptions into the brief.
+
+```md
+## Context
+A React app with a working light/dark theme toggle implemented via CSS custom properties (CSS variables). Most pages render correctly in both themes. The Settings page is the exception: several labels and helper/description texts use a hard-coded `color: #333` instead of the theme's text-color variable. `#333` is a dark grey chosen for light backgrounds, so on the dark-mode background these texts are nearly invisible (poor contrast). This is a styling bug, not a logic bug — the toggle itself works.
+
+Assumptions (made explicit; engineer should verify against the actual repo and adjust):
+- There is an existing CSS variable for primary text color (e.g. `--text`, `--text-color`, `--color-text`, or `--foreground`) already used correctly on the pages that render fine. The fix reuses that same variable rather than introducing a new one.
+- `#333` is standing in for "default body text color." The correct replacement is the primary text variable, not a secondary/muted variable — unless a matching muted variable already exists and the surrounding correct code uses it for helper text.
+- The affected styles live in the Settings page's styles (CSS/SCSS module, styled-components, or inline style objects — whichever the repo uses). The fix should match the repo's existing styling convention.
+- No design change is intended: light mode should look identical after the fix; only dark-mode legibility changes.
+
+## Task
+Find and replace every hard-coded `color: #333` (and any equivalent hard-coded near-`#333` text colors on the same elements, e.g. `#333333`, `rgb(51,51,51)`) on the Settings page's labels and helper/description texts with the existing theme text-color CSS variable, so those texts inherit the correct color in both light and dark mode.
+
+## Constraints
+- Reuse the existing theme variable(s); do not invent a new variable or a new color value.
+- Match the repo's existing styling approach and formatting — no refactors beyond the color fix.
+- Do not alter the theme toggle logic, variable definitions, or unrelated components.
+- Light-mode appearance must remain unchanged.
+- Keep the diff minimal and scoped to the Settings page styling.
+
+## Done when
+- No hard-coded `#333` (or equivalent) text colors remain on Settings-page labels and helper texts; they use the theme variable.
+- In dark mode, all Settings labels and helper texts are clearly legible with adequate contrast against the background.
+- In light mode, the Settings page looks the same as before the change.
+- A repo-wide grep for hard-coded `#333` on text confirms no other instances were missed on the Settings page (and flags any found elsewhere, without necessarily fixing them unless trivially in scope).
+
+## Out of scope
+- Changing the color palette, theme values, or the toggle mechanism.
+- Fixing hard-coded colors on pages other than Settings (report them if found, but don't fix unless the user later asks).
+- Accessibility work beyond restoring the intended theme-driven contrast (no new WCAG audit).
+- Visual redesign of the Settings page.
+
+## Pointers
+- Start by grepping the codebase for `#333` (and `#333333`, `rgb(51`) to locate all instances; cross-reference with the Settings page component(s).
+- Identify the canonical text-color variable by inspecting a page that renders correctly in dark mode and the `:root` / `[data-theme="dark"]` (or equivalent) variable definitions.
+- Confirm the fix by toggling to dark mode and visually checking the Settings labels and helper texts.
+```
+
+You can hand this brief to any agent to implement — it's self-contained. Per your request, I've stopped here and not dispatched an engineer or made any changes.

@@ -1,0 +1,91 @@
+Warning: no stdin data received in 3s, proceeding without it. If piping from a slow command, redirect stdin explicitly: < /dev/null to skip, or wait longer.
+The ask explicitly says to assume anything unspecified and make assumptions explicit, so I won't ask clarifying questions. Here's the agent-grade brief:
+
+```
+## Context
+A reporting web app exposes `GET /export.csv`, which returns a CSV of orders for the
+requesting account. The handler currently does `const rows = await db.query('SELECT *
+FROM orders ...')` — loading the full result set into process memory as an array — then
+concatenates/joins strings to build the CSV body and returns it in one response. On large
+accounts this times out. The bottleneck is confirmed to be memory/response size, NOT
+query execution time (Postgres runs the query fine). Backend is Node.js against Postgres.
+
+Assumptions (made explicit — correct me if wrong):
+- Runtime is Node.js and the DB client is `pg` (node-postgres) or a wrapper over it.
+- The query returns rows for a single account, filtered by a WHERE clause; the row COUNT
+  (not per-row cost) is what blows up memory.
+- The response is currently buffered fully in memory before the first byte is sent.
+- Column set is stable and known; "SELECT *" can be replaced with an explicit column list.
+- No hard requirement that the whole CSV be built atomically — a streamed response is
+  acceptable to the consumer (browser download / script reading the stream).
+- Ordering, if any, is expressible in SQL (e.g. ORDER BY created_at) and backed well
+  enough that streaming/keyset pagination stays cheap.
+
+## Task
+Rewrite the `/export.csv` handler so it streams orders from Postgres to the HTTP response
+incrementally instead of materializing all rows and the full CSV string in memory. Bound
+peak memory to roughly one row (plus buffers) regardless of account size, so large
+accounts complete without timing out.
+
+## Constraints
+- Stream end-to-end: use a Postgres server-side cursor / streaming query (e.g. `pg-cursor`
+  or `pg-query-stream`) piped through a CSV serializer into the response stream. Never load
+  the entire result set into a JS array, and never build the whole CSV as one string.
+- Preserve the current output contract exactly: same columns, same order of columns, same
+  header row (if one exists today), same row ordering, same delimiter/quoting/escaping
+  semantics. Byte-for-byte identical output for a given account is the goal.
+- Set correct response headers: `Content-Type: text/csv`, a `Content-Disposition:
+  attachment; filename=...` if the current handler sets one (preserve the filename scheme).
+  Do not set Content-Length (streamed); rely on chunked transfer.
+- Use RFC 4180-safe CSV escaping (quote fields containing comma/quote/newline; double
+  interior quotes). If the current code already escapes a certain way, match it rather than
+  "improving" it, to keep output identical.
+- Replace `SELECT *` with an explicit column list matching today's output, so column order
+  is deterministic and doesn't drift with schema changes.
+- Preserve existing auth/tenancy filtering — the export must return only the requesting
+  account's orders, exactly as before. Do not widen the WHERE clause.
+- Handle mid-stream failures: if the DB stream errors after headers are sent, destroy the
+  response so the client sees a truncated/aborted download rather than a silently valid CSV.
+- Ensure the cursor/connection is always released (success, client disconnect, or error) —
+  no leaked connections. Handle client abort (`req`/response `close`) by ending the query.
+- No new heavy dependencies beyond a standard streaming CSV/cursor lib already compatible
+  with the existing `pg` setup.
+
+## Done when
+- The handler streams rows via a server-side cursor; there is no point where all rows or
+  the full CSV string exist in memory simultaneously.
+- An export that previously timed out on a large account now completes and returns a
+  well-formed CSV.
+- For a representative account, the streamed output is byte-for-byte identical to the old
+  handler's output (verified by diffing old vs new for the same data).
+- Peak process memory during a large export is bounded (does not scale with row count) —
+  demonstrated by a test/measurement, not just asserted.
+- DB connections/cursors are released on success, error, and client-disconnect paths
+  (verified by a test or by confirming no connection-pool growth after repeated exports).
+- Existing tests pass; new tests cover: empty result, single row, rows requiring CSV
+  escaping, and a large-row-count streaming case.
+
+## Out of scope
+- Changing the CSV schema, adding/removing columns, or changing formatting/number/date
+  representation.
+- Pagination in the API surface, async/background export + email-link flows, or writing to
+  object storage (S3) — unless streaming alone proves insufficient, in which case flag it
+  rather than building it.
+- Compression (gzip), rate limiting, caching of exports, or auth/permission changes.
+- Query/index optimization — the query is already fast; do not retune it beyond selecting
+  explicit columns.
+- Frontend/download-UI changes.
+
+## Pointers
+- Handler: locate the route registered for `GET /export.csv` and the function containing
+  `db.query('SELECT * FROM orders ...')`.
+- DB layer: find how `db` / the `pg` pool or client is constructed to wire up the cursor
+  and ensure connections are acquired/released correctly.
+- Libraries to prefer (match existing stack): `pg-query-stream` or `pg-cursor` for
+  server-side streaming; a streaming CSV stringifier (e.g. `csv-stringify` in stream mode)
+  or a small hand-rolled RFC-4180 escaper if the repo already hand-rolls CSV.
+- Confirm the current header row and filename behavior before changing anything, so the
+  new output matches.
+```
+
+You can hand this brief to any agent — it's self-contained. I've stopped here as requested and dispatched nothing.

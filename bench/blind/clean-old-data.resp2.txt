@@ -1,0 +1,37 @@
+Warning: no stdin data received in 3s, proceeding without it. If piping from a slow command, redirect stdin explicitly: < /dev/null to skip, or wait longer.
+The repo is empty — this is a fresh task with no existing codebase to follow. Good. Before I write anything that runs against production, here's precisely what I'm scoping, the decisions in play, and what I'm deliberately not doing yet. Then I have one blocking question.
+
+## What I will build
+
+A **safe, resumable, batched archival-and-delete procedure** for old `event_logs` rows — not a one-shot `DELETE`. Concretely:
+
+1. **Measure first (read-only):** row counts, table + index + TOAST size, on-disk bloat, min/max `created_at`, current write rate, and whether the table is partitioned. No writes until we agree on numbers.
+2. **Decide the cutoff** with you (a retention boundary on `created_at`).
+3. **Preserve, if required:** copy the to-be-deleted rows out (e.g. `COPY ... TO` a compressed file / cold-storage table) *before* deleting — because there is no staging copy and deletes are irreversible.
+4. **Delete in small batches** in a loop (e.g. `DELETE ... WHERE created_at < cutoff ... LIMIT N` by primary key, short transactions, sleep between batches) to avoid long locks, WAL floods, replication lag, and autovacuum starvation.
+5. **Reclaim space** deliberately, since backup size is the actual complaint — a plain `DELETE` leaves dead tuples and does **not** shrink the table or its indexes on disk. I'll plan for `pg_repack` (online) or a `VACUUM`/reindex strategy, and flag `VACUUM FULL` as lock-heavy (avoid on live).
+
+## Key decisions & assumptions
+
+- **Irreversibility is the dominant constraint.** Default to archiving deleted rows unless you explicitly say they're disposable.
+- **Never a single unbounded `DELETE`** on a huge live table — that's the failure mode that takes production down.
+- I assume this is authorized production maintenance on a system you own (email domain checks out), and that I should propose-then-confirm at each step, running read-only diagnostics freely but pausing before any write.
+- I assume there may be foreign keys, downstream consumers, or compliance/audit retention rules I don't know about yet.
+
+## Explicitly out of scope (for now)
+
+- Actually running the delete before you approve the numbers and cutoff.
+- Setting up ongoing/automated retention (partitioning + scheduled `DROP PARTITION` is the right *long-term* fix, but I'll treat it as a follow-up, not this cleanup).
+- Any `VACUUM FULL` or schema migration without a maintenance window.
+
+## The one blocking question
+
+Everything hinges on the retention boundary and whether data must be preserved. So, first:
+
+**What is the retention requirement for `event_logs`?**
+
+- **(A)** Keep last N days/months (tell me N), delete older — and the old rows are **disposable** (no need to keep them).
+- **(B)** Same cutoff, but old rows **must be archived** somewhere before deletion (compliance/audit/analytics).
+- **(C)** Not sure yet — there may be legal/compliance retention rules I should help you check before we pick a number.
+
+Which one, and what cutoff (or how old is "old")?

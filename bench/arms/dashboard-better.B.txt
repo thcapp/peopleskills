@@ -1,0 +1,113 @@
+AskUserQuestion isn't available in this harness — but it doesn't matter here: your ask explicitly says *"Assume anything unspecified and make every assumption explicit."* That's a direct instruction to proceed on assumptions rather than interview you. So I'll do exactly that.
+
+Here's the agent-grade brief. Every assumption is called out inline so a reviewer can veto any one of them without re-reading the original ask.
+
+```markdown
+## Context
+A SaaS analytics dashboard built in React. On mount it fires all data fetches at
+once for 6 widgets and renders each only after its full dataset arrives. One
+widget requests the entire orders history (unbounded), which dominates payload
+and blocks first meaningful paint at ~4s. Users report the dashboard "feels
+slow." The complaint is about *perceived* latency and time-to-usable, not a
+specific correctness bug.
+
+Explicit assumptions (veto any that are wrong before building):
+- A1. This is a frontend-only change. We can adjust fetch orchestration, add
+  loading states, virtualize, and paginate client-side, but we do NOT assume we
+  can change backend endpoints. If backend/API changes ARE on the table, that
+  unlocks the real fix (server-side aggregation/pagination) — flag it, don't
+  silently assume it.
+- A2. The 6 widgets are not equally important. There is an "above the fold" set
+  (assume 2–3 widgets: KPIs/summary tiles) users look at first, and the orders-
+  history widget is below the fold and/or detail-drill, not the headline.
+- A3. Widgets fetch independently (no shared query that must resolve together).
+- A4. A data-fetching layer exists or can be introduced (assume React Query /
+  TanStack Query, or plain fetch in useEffect if none). Using a caching query
+  lib is acceptable and preferred.
+- A5. The orders-history widget does not actually need the full history to render
+  its first useful state — a recent window (e.g. last 30 days or last N rows)
+  plus "load more"/date-range is acceptable product behavior.
+- A6. "Better" = faster time-to-first-meaningful-paint and faster time-to-
+  interactive for the above-the-fold widgets, without removing any existing
+  capability. No visual redesign is requested.
+- A7. No specific perf budget was given; targets below are assumed and should be
+  confirmed, but are the bar we build to.
+
+## Task
+Restructure how the dashboard loads and renders data so the page is usable fast
+and heavy data is deferred, not front-loaded:
+1. Decouple render from data: each widget renders its own frame/skeleton
+   immediately; data streams in per-widget rather than gating the whole page.
+2. Prioritize fetches: above-the-fold widgets (A2) fetch first/eagerly;
+   below-the-fold widgets fetch lazily (on viewport intersection or after first
+   paint / on idle).
+3. Bound the orders-history payload (A5): fetch a recent window or first page by
+   default; expose "load more" / date-range / pagination for the rest. If the
+   widget only shows an aggregate (count/total/chart), fetch the aggregate, not
+   raw rows — and if that requires a backend endpoint, flag it under A1 rather
+   than pulling all rows to compute it client-side.
+4. Add proper per-widget loading, empty, and error states (skeletons, not
+   spinners-blocking-page); one widget failing must not blank the dashboard.
+5. If any widget renders a long list/table, virtualize it so render cost is
+   bounded by viewport, not dataset size.
+6. Keep displayed data equivalent to today for every widget's default view (no
+   silently dropped columns/metrics); only the *when* and *how much at once*
+   changes.
+
+## Constraints
+- Frontend-only unless A1 is explicitly relaxed; do not invent/change API
+  contracts without surfacing it.
+- No new heavyweight dependencies beyond an established data-fetching/query lib
+  and (if needed) a small virtualization lib; justify anything else.
+- Preserve existing widget outputs and interactions; this is a loading/perf
+  refactor, not a feature or redesign.
+- Accessibility: loading and error states must be screen-reader announced;
+  skeletons must not trap focus or cause layout shift (reserve dimensions).
+- Match existing code conventions, component structure, and styling system;
+  reuse existing components where possible.
+- No flag-gated half-migration left in the tree; all 6 widgets end in the new
+  loading model.
+
+## Done when
+- First meaningful paint (above-the-fold widgets showing skeleton→data) is well
+  under the current ~4s — target ≤1s to first skeleton, ≤1.5s to above-the-fold
+  data on a representative dataset (A7).
+- The orders-history widget no longer blocks initial paint and no longer fetches
+  the entire history on load; its default view loads a bounded window with a
+  working "load more"/range control.
+- Below-the-fold widgets fetch only after first paint or on scroll-into-view,
+  verified in the network panel.
+- A simulated failure/slow response in one widget shows that widget's error
+  state while every other widget renders normally.
+- No regression in what each widget displays by default vs. current behavior.
+- Measured before/after (Lighthouse or Performance panel: FCP/LCP/TTI, and total
+  bytes transferred on initial load) captured and reported, showing the
+  improvement.
+- Lint/typecheck/tests pass; any new logic (windowing, lazy-load, error states)
+  has tests.
+
+## Out of scope
+- Backend/API changes, new server endpoints, DB indexing or query tuning (unless
+  A1 is explicitly relaxed — then re-scope).
+- Visual redesign, new widgets, or changes to what metrics are shown.
+- Real-time/websocket updates, auth, and infra/deploy changes.
+- SSR/SSG migration (note it as a future option; don't implement).
+- Global caching/CDN strategy beyond in-app query caching.
+
+## Pointers
+- Locate the dashboard container that mounts the 6 widgets and the mount-time
+  fetch orchestration (likely a single useEffect or a parent that fetches for
+  children); this is the primary refactor site.
+- Identify the orders-history widget and its fetch call — the unbounded request
+  is the highest-leverage single fix.
+- Look for an existing data-fetching/query abstraction before introducing one
+  (A4); reuse it if present.
+- Establish the baseline first: record current FCP/LCP/TTI and initial payload
+  bytes so the before/after in "Done when" is real, not asserted.
+- Confirm A2 (which widgets are above the fold) from the actual layout before
+  choosing fetch priority.
+```
+
+You can hand this brief to any agent as-is — it's the complete build spec. Nothing has been dispatched and no code has been touched, per your request to stop here.
+
+The one thing worth your eyeballs before you hand it off: **assumption A1** (frontend-only). If the agent is allowed to add a backend aggregate/pagination endpoint, the orders-history widget gets a much cleaner fix than client-side windowing. If that's on the table, say so and I'll relax the brief accordingly.
